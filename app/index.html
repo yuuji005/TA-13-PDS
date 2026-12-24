@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulator Lotka-Volterra Hare–Lynx</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:960px;margin:1.2rem auto;padding:0 1rem;color:#222}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem 2rem}
+label{display:flex;justify-content:space-between;gap:.6rem;font-size:.95rem;align-items:center}
+input[type=range]{flex:1}
+canvas{width:100%;border:1px solid #ccc;border-radius:6px}
+.cv{display:grid;grid-template-columns:3fr 2fr;gap:.8rem;margin-top:.8rem}
+#info{background:#f4f4f4;padding:.7rem 1rem;border-radius:6px;margin-top:.8rem}
+button{padding:.35rem .8rem}
+@media(max-width:700px){.grid,.cv{grid-template-columns:1fr}}
+</style></head><body>
+<h2>Simulator Lotka-Volterra: Snowshoe Hare (x) vs Canadian Lynx (y), 1847–1903</h2>
+<p>dx/dt = αx − βxy &nbsp;|&nbsp; dy/dt = δxy − γy &nbsp;|&nbsp; Solver RK4 manual, x₀ dan y₀ dari data 1847. Satuan: ribu kulit, tahun. Putus-putus = data asli.</p>
+<div class="grid" id="ctl"></div>
+<p><button id="reset">Reset ke parameter terbaik</button></p>
+<div class="cv"><canvas id="c1" width="600" height="340"></canvas><canvas id="c2" width="400" height="340"></canvas></div>
+<div id="info"></div>
+<script>
+const D={"tahun": [1847, 1848, 1849, 1850, 1851, 1852, 1853, 1854, 1855, 1856, 1857, 1858, 1859, 1860, 1861, 1862, 1863, 1864, 1865, 1866, 1867, 1868, 1869, 1870, 1871, 1872, 1873, 1874, 1875, 1876, 1877, 1878, 1879, 1880, 1881, 1882, 1883, 1884, 1885, 1886, 1887, 1888, 1889, 1890, 1891, 1892, 1893, 1894, 1895, 1896, 1897, 1898, 1899, 1900, 1901, 1902, 1903], "hare": [21000, 12000, 24000, 50000, 80000, 80000, 90000, 69000, 80000, 93000, 72000, 27000, 14000, 16000, 38000, 5000, 153000, 145000, 106000, 46000, 23000, 2000, 4000, 8000, 7000, 60000, 46000, 50000, 103000, 87000, 68000, 17000, 10000, 17000, 16000, 15000, 46000, 55000, 137000, 137000, 95000, 37000, 22000, 50000, 54000, 65000, 60000, 81000, 95000, 56000, 18000, 5000, 2000, 15000, 2000, 6000, 45000], "lynx": [49000, 21000, 9000, 7000, 5000, 5000, 11000, 22000, 33000, 33000, 27000, 18000, 8000, 4000, 4000, 4000, 20000, 35000, 68000, 70000, 40000, 22000, 9000, 5000, 4000, 10000, 18000, 19000, 43000, 37000, 22000, 15000, 10000, 8000, 8000, 30000, 52000, 75000, 80000, 33000, 20000, 13000, 7000, 6000, 10000, 20000, 35000, 55000, 40000, 28000, 16000, 5000, 6000, 10000, 21000, 35000, 50000]}, BEST={a:0.89281,b:0.02841,d:0.01014,g:0.47899};
+const S={a:[0.1,1.6,0.001,'α'],b:[0.005,0.1,0.0001,'β'],d:[0.002,0.1,0.0001,'δ'],g:[0.1,1.6,0.001,'γ']}, P={...BEST};
+const $=id=>document.getElementById(id), mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const X=D.hare.map(v=>v/1000), Y=D.lynx.map(v=>v/1000), N=X.length;
+for(const k in S){const l=document.createElement('label');l.innerHTML=`${S[k][3]} <input id="s${k}" type="range" min="${S[k][0]}" max="${S[k][1]}" step="${S[k][2]}"> <b id="v${k}" style="width:4.5rem;text-align:right"></b>`;$('ctl').appendChild(l);$('s'+k).oninput=e=>{P[k]=+e.target.value;draw()}}
+$('reset').onclick=()=>{Object.assign(P,BEST);draw()};
+function rk4(p,steps=20){ // h = 1/steps tahun; kembalikan nilai tiap tahun
+ const f=(x,y)=>[p.a*x-p.b*x*y,p.d*x*y-p.g*y],h=1/steps;let x=X[0],y=Y[0];const o=[[x,y]],path=[[x,y]];
+ for(let i=1;i<N;i++){for(let s=0;s<steps;s++){const k1=f(x,y),k2=f(x+h*k1[0]/2,y+h*k1[1]/2),k3=f(x+h*k2[0]/2,y+h*k2[1]/2),k4=f(x+h*k3[0],y+h*k3[1]);
+  x+=h*(k1[0]+2*k2[0]+2*k3[0]+k4[0])/6;y+=h*(k1[1]+2*k2[1]+2*k3[1]+k4[1])/6;path.push([x,y])}o.push([x,y])}
+ return {o,path}}
+function plot(cv,series,xr,yr,xl,yl,pts){const g=cv.getContext('2d'),W=cv.width,H=cv.height,p=38;g.clearRect(0,0,W,H);
+ const X_=v=>p+(W-2*p)*(v-xr[0])/(xr[1]-xr[0]),Y_=v=>H-p-(H-2*p)*(v-yr[0])/(yr[1]-yr[0]);
+ g.strokeStyle='#ddd';g.fillStyle='#555';g.font='11px sans-serif';
+ for(let j=0;j<=4;j++){const vy=yr[0]+(yr[1]-yr[0])*j/4,vx=xr[0]+(xr[1]-xr[0])*j/4;g.beginPath();g.moveTo(p,Y_(vy));g.lineTo(W-p,Y_(vy));g.stroke();g.fillText(Math.round(vy),4,Y_(vy)+4);g.fillText(Math.round(vx),X_(vx)-8,H-p+14)}
+ g.fillText(xl,W/2-30,H-4);g.fillText(yl,4,12);
+ for(const s of series){g.strokeStyle=s.c;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.beginPath();s.p.forEach((q,i)=>i?g.lineTo(X_(q[0]),Y_(q[1])):g.moveTo(X_(q[0]),Y_(q[1])));g.stroke()}
+ g.setLineDash([]);if(pts)for(const q of pts){g.fillStyle=q.c;g.beginPath();g.arc(X_(q.x),Y_(q.y),4,0,7);g.fill()}}
+function corr(a,b){const ma=mean(a),mb=mean(b);let n=0,da=0,db=0;a.forEach((v,i)=>{n+=(v-ma)*(b[i]-mb);da+=(v-ma)**2;db+=(b[i]-mb)**2});return n/Math.sqrt(da*db)}
+function draw(){
+ for(const k in S){$('s'+k).value=P[k];$('v'+k).textContent=P[k].toFixed(k=='a'||k=='g'?3:4)}
+ const {o,path}=rk4(P),yrs=D.tahun, sx=o.map(q=>q[0]),sy=o.map(q=>q[1]);
+ const ok=[...sx,...sy].every(isFinite), rmse=ok?Math.sqrt(mean([...sx.map((v,i)=>(v-X[i])**2),...sy.map((v,i)=>(v-Y[i])**2)])):NaN;
+ const mx=Math.min(300,Math.max(...X,...Y,...sx.filter(isFinite),...sy.filter(isFinite))*1.05);
+ const t=i=>yrs[0]+i, T=yrs.map((_,i)=>[yrs[i]]);
+ plot($('c1'),[{p:X.map((v,i)=>[yrs[i],v]),c:'#2a9d8f',dash:[5,4],w:1.5},{p:Y.map((v,i)=>[yrs[i],v]),c:'#e76f51',dash:[5,4],w:1.5},
+   {p:sx.map((v,i)=>[yrs[i],v]),c:'#1b6b61'},{p:sy.map((v,i)=>[yrs[i],v]),c:'#9c3d26'}],[yrs[0],yrs[N-1]],[0,mx],'Tahun','ribu kulit');
+ plot($('c2'),[{p:X.map((v,i)=>[v,Y[i]]),c:'#999',dash:[4,3],w:1},{p:path.filter(q=>isFinite(q[0])&&isFinite(q[1])),c:'#264653'}],[0,Math.max(...X)*1.05],[0,Math.max(...Y)*1.05],'Hare','Lynx',
+   [{x:P.g/P.d,y:P.a/P.b,c:'red'}]);
+ $('info').innerHTML=`<b>RMSE</b> = ${rmse.toFixed(2)} | korelasi hare = ${ok?corr(sx,X).toFixed(3):'-'} | korelasi lynx = ${ok?corr(sy,Y).toFixed(3):'-'}<br>Titik keseimbangan (titik merah) = (γ/δ, α/β) = (${(P.g/P.d).toFixed(1)}; ${(P.a/P.b).toFixed(1)}) | periode kecil 2π/√(αγ) = ${(2*Math.PI/Math.sqrt(P.a*P.g)).toFixed(2)} tahun`;
+}
+draw();
+</script></body></html>
